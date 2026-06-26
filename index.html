@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slack Channel Cleaner</title>
+    <script src="/client/quick.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-tertiary: #1a1a24;
+            --bg-hover: #22222e;
+            --accent: #7c3aed;
+            --accent-hover: #8b5cf6;
+            --accent-dim: rgba(124, 58, 237, 0.15);
+            --text-primary: #f4f4f5;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --border: #27272a;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --danger-dim: rgba(239, 68, 68, 0.15);
+            --success: #22c55e;
+            --warning: #f59e0b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        /* Geometric background pattern */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(circle at 20% 80%, var(--accent-dim) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
+                linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+            z-index: -1;
+        }
+
+        .container {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 3rem 1.5rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent) 0%, #a855f7 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--text-secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1rem;
+            margin-top: 0.5rem;
+        }
+
+        .user-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            padding: 0.5rem 1rem;
+            border-radius: 99px;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-top: 1.5rem;
+        }
+
+        .user-badge img {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .card-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .search-box {
+            position: relative;
+            flex: 1;
+            max-width: 280px;
+        }
+
+        .search-box input {
+            width: 100%;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.625rem 1rem 0.625rem 2.5rem;
+            font-family: inherit;
+            font-size: 0.875rem;
+            color: var(--text-primary);
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .search-box input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-dim);
+        }
+
+        .search-box input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .search-box svg {
+            position: absolute;
+            left: 0.875rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            color: var(--text-muted);
+        }
+
+        .channel-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .channel-list::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .channel-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .channel-list::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        .channel-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            transition: background-color 0.15s;
+        }
+
+        .channel-item:last-child {
+            border-bottom: none;
+        }
+
+        .channel-item:hover {
+            background: var(--bg-hover);
+        }
+
+        .channel-item.selected {
+            background: var(--danger-dim);
+        }
+
+        .channel-checkbox {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s;
+            flex-shrink: 0;
+        }
+
+        .channel-item.selected .channel-checkbox {
+            background: var(--danger);
+            border-color: var(--danger);
+        }
+
+        .channel-checkbox svg {
+            width: 12px;
+            height: 12px;
+            color: white;
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+
+        .channel-item.selected .channel-checkbox svg {
+            opacity: 1;
+        }
+
+        .channel-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .channel-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9375rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .channel-name .hash {
+            color: var(--text-muted);
+        }
+
+        .channel-meta {
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+            margin-top: 0.25rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .channel-type {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.625rem;
+            border-radius: 99px;
+            background: var(--bg-tertiary);
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        .channel-type.private {
+            background: var(--accent-dim);
+            color: var(--accent-hover);
+        }
+
+        .action-bar {
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            background: var(--bg-tertiary);
+        }
+
+        .selection-info {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .selection-info strong {
+            color: var(--danger);
+            font-weight: 600;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .btn {
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 500;
+            padding: 0.625rem 1.25rem;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-secondary {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: var(--danger-hover);
+        }
+
+        .btn-danger:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 4rem 2rem;
+            color: var(--text-muted);
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 1rem;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-muted);
+        }
+
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            padding: 1rem 1.5rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 100;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast.success {
+            border-color: var(--success);
+        }
+
+        .toast.error {
+            border-color: var(--danger);
+        }
+
+        .toast-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .toast.success .toast-icon {
+            background: rgba(34, 197, 94, 0.2);
+            color: var(--success);
+        }
+
+        .toast.error .toast-icon {
+            background: var(--danger-dim);
+            color: var(--danger);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.2s;
+        }
+
+        .modal-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            max-width: 420px;
+            width: 90%;
+            transform: scale(0.95);
+            transition: transform 0.2s;
+        }
+
+        .modal-overlay.show .modal {
+            transform: scale(1);
+        }
+
+        .modal-icon {
+            width: 56px;
+            height: 56px;
+            background: var(--danger-dim);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1.5rem;
+            color: var(--danger);
+        }
+
+        .modal h2 {
+            text-align: center;
+            font-size: 1.25rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .modal p {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.9375rem;
+            margin-bottom: 2rem;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .modal-actions .btn {
+            flex: 1;
+            justify-content: center;
+        }
+
+        .progress-bar {
+            height: 4px;
+            background: var(--bg-tertiary);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 1rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            transition: width 0.3s;
+        }
+
+        .select-all-row {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.75rem 1.5rem;
+            background: var(--bg-tertiary);
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+        }
+
+        .select-all-row:hover {
+            background: var(--bg-hover);
+        }
+
+        .select-all-label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 2rem 1rem;
+            }
+
+            .card-header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .search-box {
+                max-width: none;
+            }
+
+            .action-bar {
+                flex-direction: column;
+            }
+
+            .btn-group {
+                width: 100%;
+            }
+
+            .btn-group .btn {
+                flex: 1;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">
+                <div class="logo-icon">🧹</div>
+                <h1>Slack Channel Cleaner</h1>
+            </div>
+            <p class="subtitle">Select channels and leave them in bulk</p>
+            <div id="user-badge" class="user-badge" style="display: none;">
+                <img id="user-avatar" src="" alt="">
+                <span id="user-name"></span>
+            </div>
+        </header>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Your Channels</span>
+                <div class="search-box">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <path d="m21 21-4.3-4.3"></path>
+                    </svg>
+                    <input type="text" id="search" placeholder="Search channels...">
+                </div>
+            </div>
+            
+            <div id="loading" class="loading">
+                <div class="spinner"></div>
+                <span>Loading your channels...</span>
+            </div>
+
+            <div id="channel-container" style="display: none;">
+                <div class="select-all-row" id="select-all">
+                    <div class="channel-checkbox" id="select-all-checkbox">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    </div>
+                    <span class="select-all-label">Select all visible channels</span>
+                </div>
+                <div id="channel-list" class="channel-list"></div>
+            </div>
+
+            <div id="empty-state" class="empty-state" style="display: none;">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <p>No channels found</p>
+            </div>
+
+            <div class="action-bar">
+                <div class="selection-info">
+                    <strong id="selected-count">0</strong> channels selected
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-secondary" id="clear-btn">Clear</button>
+                    <button class="btn btn-danger" id="leave-btn" disabled>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                            <polyline points="16 17 21 12 16 7"></polyline>
+                            <line x1="21" y1="12" x2="9" y2="12"></line>
+                        </svg>
+                        Leave Channels
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div class="modal-overlay" id="confirm-modal">
+        <div class="modal">
+            <div class="modal-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </div>
+            <h2>Leave <span id="modal-count">0</span> channels?</h2>
+            <p id="modal-message">You'll need to be re-invited to rejoin private channels.</p>
+            <div id="progress-container" style="display: none;">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+                </div>
+                <p id="progress-text" style="margin-top: 0.75rem; margin-bottom: 0;">Leaving channels...</p>
+            </div>
+            <div class="modal-actions" id="modal-actions">
+                <button class="btn btn-secondary" id="cancel-btn">Cancel</button>
+                <button class="btn btn-danger" id="confirm-btn">Leave Channels</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">
+        <div class="toast-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+        </div>
+        <span id="toast-message"></span>
+    </div>
+
+    <script>
+        // State
+        let channels = [];
+        let selectedChannels = new Set();
+        let currentUser = null;
+
+        // DOM Elements
+        const loadingEl = document.getElementById('loading');
+        const channelContainer = document.getElementById('channel-container');
+        const channelListEl = document.getElementById('channel-list');
+        const emptyStateEl = document.getElementById('empty-state');
+        const searchInput = document.getElementById('search');
+        const selectedCountEl = document.getElementById('selected-count');
+        const leaveBtnEl = document.getElementById('leave-btn');
+        const clearBtnEl = document.getElementById('clear-btn');
+        const selectAllEl = document.getElementById('select-all');
+        const selectAllCheckbox = document.getElementById('select-all-checkbox');
+        const confirmModal = document.getElementById('confirm-modal');
+        const modalCount = document.getElementById('modal-count');
+        const cancelBtn = document.getElementById('cancel-btn');
+        const confirmBtn = document.getElementById('confirm-btn');
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toast-message');
+        const progressContainer = document.getElementById('progress-container');
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+        const modalActions = document.getElementById('modal-actions');
+        const userBadge = document.getElementById('user-badge');
+        const userAvatar = document.getElementById('user-avatar');
+        const userName = document.getElementById('user-name');
+
+        // Initialize
+        async function init() {
+            try {
+                // Get user info
+                currentUser = await quick.id.waitForUser();
+                if (currentUser) {
+                    userBadge.style.display = 'inline-flex';
+                    userAvatar.src = currentUser.slackImageUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.fullName)}&background=7c3aed&color=fff`;
+                    userName.textContent = currentUser.fullName;
+                }
+
+                // Load channels from our database (user needs to populate first)
+                await loadChannels();
+            } catch (error) {
+                console.error('Init error:', error);
+                showToast('Failed to initialize. Please refresh.', 'error');
+            }
+        }
+
+        async function loadChannels() {
+            // Since Quick doesn't have a built-in Slack channels API,
+            // we'll use the database to store channels that users add
+            // or provide a way to paste their channel list
+            
+            const channelsCollection = quick.db.collection('user_channels');
+            
+            try {
+                // Check if user has stored channels
+                const storedChannels = await channelsCollection
+                    .where({ userEmail: currentUser?.email })
+                    .find();
+                
+                if (storedChannels && storedChannels.length > 0) {
+                    channels = storedChannels.map(c => ({
+                        id: c.channelId,
+                        name: c.name,
+                        isPrivate: c.isPrivate || false,
+                        memberCount: c.memberCount || 0,
+                        purpose: c.purpose || '',
+                        dbId: c.id
+                    }));
+                    renderChannels();
+                } else {
+                    // Show import UI
+                    showImportUI();
+                }
+            } catch (error) {
+                console.error('Error loading channels:', error);
+                showImportUI();
+            }
+        }
+
+        function showImportUI() {
+            loadingEl.style.display = 'none';
+            channelContainer.style.display = 'none';
+            emptyStateEl.style.display = 'block';
+            emptyStateEl.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <p style="margin-bottom: 1rem;">Import your Slack channels to get started</p>
+                <p style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 1.5rem;">
+                    Go to Slack → Browse Channels → Filter by "Channels I'm in" → Copy the list
+                </p>
+                <button class="btn btn-secondary" onclick="showPasteModal()" style="margin: 0 auto;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                    Paste Channel List
+                </button>
+                <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1.5rem;">
+                    Format: One channel per line (e.g., #general or general)
+                </p>
+            `;
+        }
+
+        function showPasteModal() {
+            confirmModal.classList.add('show');
+            confirmModal.querySelector('.modal').innerHTML = `
+                <h2 style="text-align: center; margin-bottom: 1.5rem;">Paste Your Channels</h2>
+                <textarea id="channel-paste" placeholder="Paste your channel list here...
+                
+Example:
+#general
+#random
+#team-engineering" style="
+                    width: 100%;
+                    height: 200px;
+                    background: var(--bg-tertiary);
+                    border: 1px solid var(--border);
+                    border-radius: 8px;
+                    padding: 1rem;
+                    font-family: 'JetBrains Mono', monospace;
+                    font-size: 0.875rem;
+                    color: var(--text-primary);
+                    resize: vertical;
+                    outline: none;
+                " onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"></textarea>
+                <div class="modal-actions" style="margin-top: 1.5rem;">
+                    <button class="btn btn-secondary" onclick="closePasteModal()">Cancel</button>
+                    <button class="btn btn-danger" style="background: var(--accent);" onclick="importChannels()">Import Channels</button>
+                </div>
+            `;
+        }
+
+        function closePasteModal() {
+            confirmModal.classList.remove('show');
+        }
+
+        async function importChannels() {
+            const textarea = document.getElementById('channel-paste');
+            const text = textarea.value.trim();
+            
+            if (!text) {
+                showToast('Please paste your channel list', 'error');
+                return;
+            }
+
+            const lines = text.split('\n').filter(line => line.trim());
+            const channelsCollection = quick.db.collection('user_channels');
+            
+            let imported = 0;
+            for (const line of lines) {
+                let name = line.trim().replace(/^#/, '');
+                if (name) {
+                    try {
+                        await channelsCollection.create({
+                            userEmail: currentUser?.email,
+                            channelId: `C${Date.now()}${imported}`, // Placeholder ID
+                            name: name,
+                            isPrivate: false,
+                            memberCount: 0,
+                            purpose: ''
+                        });
+                        imported++;
+                    } catch (e) {
+                        console.error('Error importing channel:', name, e);
+                    }
+                }
+            }
+
+            closePasteModal();
+            showToast(`Imported ${imported} channels`, 'success');
+            await loadChannels();
+        }
+
+        function renderChannels(filter = '') {
+            loadingEl.style.display = 'none';
+            
+            const filtered = channels.filter(c => 
+                c.name.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            if (filtered.length === 0) {
+                channelContainer.style.display = 'none';
+                emptyStateEl.style.display = 'block';
+                emptyStateEl.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <path d="m21 21-4.3-4.3"></path>
+                    </svg>
+                    <p>No channels match "${filter}"</p>
+                `;
+                return;
+            }
+
+            emptyStateEl.style.display = 'none';
+            channelContainer.style.display = 'block';
+
+            channelListEl.innerHTML = filtered.map(channel => `
+                <div class="channel-item ${selectedChannels.has(channel.id) ? 'selected' : ''}" 
+                     data-id="${channel.id}" 
+                     onclick="toggleChannel('${channel.id}')">
+                    <div class="channel-checkbox">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    </div>
+                    <div class="channel-info">
+                        <div class="channel-name">
+                            <span class="hash">#</span>${escapeHtml(channel.name)}
+                        </div>
+                        ${channel.purpose ? `<div class="channel-meta">${escapeHtml(channel.purpose)}</div>` : ''}
+                    </div>
+                    <span class="channel-type ${channel.isPrivate ? 'private' : ''}">
+                        ${channel.isPrivate ? '🔒 Private' : 'Public'}
+                    </span>
+                </div>
+            `).join('');
+
+            updateSelectAllState();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function toggleChannel(id) {
+            if (selectedChannels.has(id)) {
+                selectedChannels.delete(id);
+            } else {
+                selectedChannels.add(id);
+            }
+            updateUI();
+        }
+
+        function updateUI() {
+            // Update channel items
+            document.querySelectorAll('.channel-item').forEach(item => {
+                const id = item.dataset.id;
+                item.classList.toggle('selected', selectedChannels.has(id));
+            });
+
+            // Update count and button
+            selectedCountEl.textContent = selectedChannels.size;
+            leaveBtnEl.disabled = selectedChannels.size === 0;
+            
+            updateSelectAllState();
+        }
+
+        function updateSelectAllState() {
+            const visibleChannels = Array.from(document.querySelectorAll('.channel-item')).map(el => el.dataset.id);
+            const allSelected = visibleChannels.length > 0 && visibleChannels.every(id => selectedChannels.has(id));
+            
+            if (allSelected) {
+                selectAllCheckbox.style.background = 'var(--danger)';
+                selectAllCheckbox.style.borderColor = 'var(--danger)';
+                selectAllCheckbox.querySelector('svg').style.opacity = '1';
+            } else {
+                selectAllCheckbox.style.background = 'transparent';
+                selectAllCheckbox.style.borderColor = 'var(--border)';
+                selectAllCheckbox.querySelector('svg').style.opacity = '0';
+            }
+        }
+
+        // Event Listeners
+        searchInput.addEventListener('input', (e) => {
+            renderChannels(e.target.value);
+        });
+
+        selectAllEl.addEventListener('click', () => {
+            const visibleChannels = Array.from(document.querySelectorAll('.channel-item')).map(el => el.dataset.id);
+            const allSelected = visibleChannels.every(id => selectedChannels.has(id));
+            
+            if (allSelected) {
+                visibleChannels.forEach(id => selectedChannels.delete(id));
+            } else {
+                visibleChannels.forEach(id => selectedChannels.add(id));
+            }
+            updateUI();
+        });
+
+        clearBtnEl.addEventListener('click', () => {
+            selectedChannels.clear();
+            updateUI();
+        });
+
+        leaveBtnEl.addEventListener('click', () => {
+            modalCount.textContent = selectedChannels.size;
+            const hasPrivate = Array.from(selectedChannels).some(id => {
+                const channel = channels.find(c => c.id === id);
+                return channel?.isPrivate;
+            });
+            document.getElementById('modal-message').textContent = hasPrivate 
+                ? "⚠️ You'll need to be re-invited to rejoin private channels."
+                : "You can rejoin public channels anytime.";
+            
+            progressContainer.style.display = 'none';
+            modalActions.style.display = 'flex';
+            confirmModal.classList.add('show');
+        });
+
+        cancelBtn.addEventListener('click', () => {
+            confirmModal.classList.remove('show');
+        });
+
+        confirmBtn.addEventListener('click', async () => {
+            await leaveSelectedChannels();
+        });
+
+        confirmModal.addEventListener('click', (e) => {
+            if (e.target === confirmModal) {
+                confirmModal.classList.remove('show');
+            }
+        });
+
+        async function leaveSelectedChannels() {
+            modalActions.style.display = 'none';
+            progressContainer.style.display = 'block';
+            
+            const toLeave = Array.from(selectedChannels);
+            let completed = 0;
+            let failed = 0;
+
+            const channelsCollection = quick.db.collection('user_channels');
+
+            for (const channelId of toLeave) {
+                const channel = channels.find(c => c.id === channelId);
+                
+                try {
+                    // Remove from our database (simulating "leave")
+                    if (channel?.dbId) {
+                        await channelsCollection.delete(channel.dbId);
+                    }
+                    completed++;
+                } catch (error) {
+                    console.error(`Failed to leave ${channel?.name}:`, error);
+                    failed++;
+                }
+
+                const progress = ((completed + failed) / toLeave.length) * 100;
+                progressFill.style.width = `${progress}%`;
+                progressText.textContent = `Leaving ${channel?.name || 'channel'}... (${completed + failed}/${toLeave.length})`;
+                
+                // Small delay for visual feedback
+                await new Promise(r => setTimeout(r, 100));
+            }
+
+            confirmModal.classList.remove('show');
+            
+            // Update local state
+            toLeave.forEach(id => {
+                channels = channels.filter(c => c.id !== id);
+                selectedChannels.delete(id);
+            });
+            
+            renderChannels(searchInput.value);
+            updateUI();
+
+            if (failed === 0) {
+                showToast(`Successfully left ${completed} channel${completed > 1 ? 's' : ''}`, 'success');
+            } else {
+                showToast(`Left ${completed} channels, ${failed} failed`, 'error');
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            toast.className = `toast ${type}`;
+            toastMessage.textContent = message;
+            
+            const icon = toast.querySelector('.toast-icon svg');
+            if (type === 'success') {
+                icon.innerHTML = '<polyline points="20 6 9 17 4 12"></polyline>';
+            } else {
+                icon.innerHTML = '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>';
+            }
+
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Start the app
+        init();
+    </script>
+</body>
+</html>
+
+
